@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>贪吃蛇</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0f172a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #e2e8f0;
+    user-select: none;
+  }
+  h1 {
+    font-size: 28px;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 2px;
+  }
+  .info {
+    display: flex;
+    gap: 32px;
+    margin-bottom: 16px;
+    font-size: 18px;
+  }
+  .info span { font-weight: 600; }
+  .info b { color: #22c55e; }
+  .wrap {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 0 40px rgba(34, 197, 94, 0.15);
+  }
+  canvas {
+    display: block;
+    background: #1e293b;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.88);
+    gap: 16px;
+    text-align: center;
+    padding: 20px;
+  }
+  .overlay h2 { font-size: 26px; }
+  .overlay p { font-size: 15px; color: #94a3b8; line-height: 1.7; }
+  .overlay .score-final { font-size: 20px; color: #22c55e; font-weight: 700; }
+  .btn {
+    background: #22c55e;
+    color: #052e16;
+    border: none;
+    padding: 10px 28px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform .1s, background .2s;
+  }
+  .btn:hover { background: #16a34a; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .hint {
+    margin-top: 18px;
+    font-size: 13px;
+    color: #64748b;
+    line-height: 1.8;
+    text-align: center;
+  }
+  .hint kbd {
+    background: #334155;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-family: inherit;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<h1>🐍 贪吃蛇</h1>
+
+<div class="info">
+  <div>得分：<b id="score">0</b></div>
+  <div>最高：<b id="best">0</b></div>
+</div>
+
+<div class="wrap">
+  <canvas id="game" width="480" height="480"></canvas>
+  <div class="overlay" id="startScreen">
+    <h2>贪吃蛇</h2>
+    <p>用方向键 / WASD 控制移动<br>吃掉食物变长，别撞墙和自己</p>
+    <button class="btn" id="startBtn">开始游戏</button>
+  </div>
+  <div class="overlay hidden" id="overScreen">
+    <h2>游戏结束</h2>
+    <div class="score-final">得分：<span id="finalScore">0</span></div>
+    <button class="btn" id="restartBtn">再来一局</button>
+  </div>
+  <div class="overlay hidden" id="pauseScreen">
+    <h2>已暂停</h2>
+    <p>按 <kbd>空格</kbd> 继续</p>
+  </div>
+</div>
+
+<div class="hint">
+  <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 &nbsp;·&nbsp;
+  <kbd>空格</kbd> 暂停 &nbsp;·&nbsp; <kbd>R</kbd> 重开
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const GRID = 24;                  // 格子数
+const CELL = canvas.width / GRID; // 每格像素
+const BASE_SPEED = 150;           // 初始速度 ms
+const MIN_SPEED = 60;             // 最快速度
+
+let snake, dir, nextDir, food, score, best, speed, timer, running, paused;
+
+best = parseInt(localStorage.getItem('snakeBest') || '0', 10);
+document.getElementById('best').textContent = best;
+
+function init() {
+  snake = [{x: 12, y: 12}, {x: 11, y: 12}, {x: 10, y: 12}];
+  dir = {x: 1, y: 0};
+  nextDir = {x: 1, y: 0};
+  score = 0;
+  speed = BASE_SPEED;
+  paused = false;
+  document.getElementById('score').textContent = score;
+  placeFood();
+}
+
+function placeFood() {
+  let pos;
+  do {
+    pos = {x: (Math.random() * GRID) | 0, y: (Math.random() * GRID) | 0};
+  } while (snake.some(s => s.x === pos.x && s.y === pos.y));
+  food = pos;
+}
+
+function step() {
+  dir = nextDir;
+  const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+
+  // 撞墙
+  if (head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID) return gameOver();
+  // 撞自己
+  if (snake.some(s => s.x === head.x && s.y === head.y)) return gameOver();
+
+  snake.unshift(head);
+
+  if (head.x === food.x && head.y === food.y) {
+    score++;
+    document.getElementById('score').textContent = score;
+    if (score > best) {
+      best = score;
+      localStorage.setItem('snakeBest', best);
+      document.getElementById('best').textContent = best;
+    }
+    // 吃到食物加速
+    speed = Math.max(MIN_SPEED, BASE_SPEED - score * 4);
+    placeFood();
+    clearInterval(timer);
+    timer = setInterval(loop, speed);
+  } else {
+    snake.pop();
+  }
+  draw();
+}
+
+function loop() {
+  if (!paused) step();
+}
+
+function draw() {
+  // 背景
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 网格线
+  ctx.strokeStyle = 'rgba(148,163,184,0.06)';
+  for (let i = 1; i < GRID; i++) {
+    ctx.beginPath(); ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, canvas.height); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i * CELL); ctx.lineTo(canvas.width, i * CELL); ctx.stroke();
+  }
+
+  // 食物
+  const fx = food.x * CELL, fy = food.y * CELL;
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(fx + CELL/2, fy + CELL/2, CELL/2 - 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fca5a5';
+  ctx.beginPath();
+  ctx.arc(fx + CELL/2 - 2, fy + CELL/2 - 2, CELL/5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 蛇身
+  snake.forEach((seg, i) => {
+    const t = i / snake.length;
+    if (i === 0) {
+      ctx.fillStyle = '#4ade80';           // 蛇头
+    } else {
+      ctx.fillStyle = `rgb(${34 + (1-t)*30}, ${197 - t*60}, ${94 - t*20})`;
+    }
+    const pad = i === 0 ? 1 : 2;
+    roundRect(seg.x * CELL + pad, seg.y * CELL + pad, CELL - pad*2, CELL - pad*2, 5);
+    ctx.fill();
+
+    // 蛇头眼睛
+    if (i === 0) {
+      ctx.fillStyle = '#052e16';
+      const ex = seg.x * CELL + CELL/2, ey = seg.y * CELL + CELL/2;
+      const off = CELL / 5;
+      ctx.beginPath();
+      ctx.arc(ex + dir.x * off + dir.y * off, ey + dir.y * off - dir.x * off, 2, 0, Math.PI*2);
+      ctx.arc(ex + dir.x * off - dir.y * off, ey + dir.y * off + dir.x * off, 2, 0, Math.PI*2);
+      ctx.fill();
+    }
+  });
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function gameOver() {
+  running = false;
+  clearInterval(timer);
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('overScreen').classList.remove('hidden');
+}
+
+function start() {
+  init();
+  running = true;
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('overScreen').classList.add('hidden');
+  document.getElementById('pauseScreen').classList.add('hidden');
+  draw();
+  timer = setInterval(loop, speed);
+}
+
+function togglePause() {
+  if (!running) return;
+  paused = !paused;
+  document.getElementById('pauseScreen').classList.toggle('hidden', !paused);
+}
+
+function setDir(x, y) {
+  // 不能反向
+  if (snake.length > 1 && dir.x === -x && dir.y === -y) return;
+  nextDir = {x, y};
+}
+
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()) ||
+      ['w','a','s','d'].includes(k) || k === ' ') {
+    e.preventDefault();
+  }
+  switch (k) {
+    case 'arrowup': case 'w':    setDir(0, -1); break;
+    case 'arrowdown': case 's':  setDir(0, 1);  break;
+    case 'arrowleft': case 'a':  setDir(-1, 0); break;
+    case 'arrowright': case 'd': setDir(1, 0);  break;
+    case ' ':
+      if (!running) start();
+      else togglePause();
+      break;
+    case 'r':
+      if (running || !document.getElementById('overScreen').classList.contains('hidden')) start();
+      break;
+  }
+});
+
+document.getElementById('startBtn').addEventListener('click', start);
+document.getElementById('restartBtn').addEventListener('click', start);
+
+// 初始绘制
+init();
+draw();
+</script>
+</body>
+</html>
