@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeM 介绍</title>
+<style>
+  :root {
+    --bg-1: #0a0e1a;
+    --bg-2: #111827;
+    --accent: #4f8cff;
+    --accent-2: #6ee7ff;
+    --text: #e6edf6;
+    --text-dim: #9aa7bd;
+    --card: rgba(255, 255, 255, 0.04);
+    --border: rgba(255, 255, 255, 0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background: var(--bg-1);
+    color: var(--text);
+  }
+
+  /* 背景装饰 */
+  .bg-deco {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .bg-deco::before, .bg-deco::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.35;
+  }
+  .bg-deco::before {
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, #2d5cff, transparent 70%);
+    top: -150px; right: -100px;
+  }
+  .bg-deco::after {
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, #00d4ff, transparent 70%);
+    bottom: -150px; left: -100px;
+    opacity: 0.22;
+  }
+  .grid-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image:
+      linear-gradient(rgba(79,140,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,140,255,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 80%);
+  }
+
+  /* 幻灯片容器 */
+  .deck {
+    position: relative;
+    z-index: 1;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 80px 90px;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .slide.prev {
+    transform: translateX(-60px);
+  }
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .slide-inner {
+    width: 100%;
+    max-width: 1040px;
+  }
+
+  /* 页眉小标 */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent-2);
+    margin-bottom: 24px;
+    font-weight: 600;
+  }
+  .eyebrow .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent-2);
+    box-shadow: 0 0 12px var(--accent-2);
+  }
+
+  h1 {
+    font-size: 54px;
+    line-height: 1.18;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 28px;
+  }
+  h1 .grad {
+    background: linear-gradient(120deg, var(--accent) 0%, var(--accent-2) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .lead {
+    font-size: 22px;
+    line-height: 1.7;
+    color: var(--text-dim);
+    max-width: 760px;
+    margin-bottom: 40px;
+  }
+
+  /* 卡片网格 */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .cards.two { grid-template-columns: repeat(2, 1fr); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 26px 24px;
+    backdrop-filter: blur(8px);
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(79,140,255,0.4);
+  }
+  .card .icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(79,140,255,0.25), rgba(110,231,255,0.18));
+    margin-bottom: 16px;
+    font-size: 20px;
+  }
+  .card h3 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .card p {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-dim);
+  }
+
+  /* 流程步骤 */
+  .flow {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin-top: 10px;
+  }
+  .flow-step {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 20px;
+    position: relative;
+  }
+  .flow-step .num {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #061018;
+    font-weight: 700;
+    font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 14px;
+  }
+  .flow-step h3 { font-size: 16px; margin-bottom: 8px; }
+  .flow-step p { font-size: 13px; line-height: 1.6; color: var(--text-dim); }
+  .flow-arrow {
+    display: flex; align-items: center;
+    color: var(--accent);
+    font-size: 22px;
+    padding: 0 10px;
+    opacity: 0.7;
+  }
+
+  /* 大数字 / 特性行 */
+  .feature-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .feature-row:last-child { border-bottom: none; }
+  .feature-row .tag {
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--accent-2);
+    width: 90px;
+    padding-top: 4px;
+    font-weight: 600;
+  }
+  .feature-row .desc {
+    font-size: 17px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+
+  /* 起点 CTA 列表 */
+  .start-list {
+    list-style: none;
+    counter-reset: step;
+  }
+  .start-list li {
+    counter-increment: step;
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 20px 24px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    margin-bottom: 14px;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .start-list li:hover {
+    border-color: rgba(79,140,255,0.4);
+    transform: translateX(4px);
+  }
+  .start-list li::before {
+    content: counter(step, decimal-leading-zero);
+    font-size: 22px;
+    font-weight: 700;
+    background: linear-gradient(120deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.4;
+    min-width: 44px;
+  }
+  .start-list .t { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .start-list .s { font-size: 14px; color: var(--text-dim); line-height: 1.6; }
+
+  /* 页码 */
+  .pager {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 14px;
+    color: var(--text-dim);
+    background: rgba(10,14,26,0.6);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 18px;
+    backdrop-filter: blur(8px);
+  }
+  .pager .num { color: var(--text); font-weight: 600; }
+  .pager .bar {
+    width: 120px; height: 3px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .pager .bar i {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width 0.4s ease;
+    border-radius: 2px;
+  }
+
+  /* 左右提示 */
+  .hint {
+    position: fixed;
+    bottom: 28px;
+    right: 32px;
+    z-index: 10;
+    font-size: 12px;
+    color: var(--text-dim);
+    opacity: 0.6;
+  }
+  kbd {
+    display: inline-block;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: rgba(255,255,255,0.05);
+    font-family: inherit;
+    font-size: 12px;
+    margin: 0 2px;
+  }
+
+  /* 封面特殊样式 */
+  .cover .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 32px;
+    background: var(--card);
+  }
+  .cover .badge .pulse {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #3ecf8e;
+    box-shadow: 0 0 0 0 rgba(62,207,142,0.6);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(62,207,142,0.5); }
+    70% { box-shadow: 0 0 0 10px rgba(62,207,142,0); }
+    100% { box-shadow: 0 0 0 0 rgba(62,207,142,0); }
+  }
+
+  .cover-metrics {
+    display: flex;
+    gap: 48px;
+    margin-top: 48px;
+  }
+  .cover-metrics .m .v {
+    font-size: 36px;
+    font-weight: 700;
+    background: linear-gradient(120deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .cover-metrics .m .l {
+    font-size: 14px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  @media (max-width: 900px) {
+    .slide { padding: 40px 32px 90px; }
+    h1 { font-size: 38px; }
+    .lead { font-size: 18px; }
+    .cards, .cards.two { grid-template-columns: 1fr; }
+    .flow { flex-direction: column; }
+    .flow-arrow { transform: rotate(90deg); padding: 6px 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg-deco"></div>
+  <div class="grid-overlay"></div>
+
+  <div class="deck">
+
+    <!-- 1. 是什么 -->
+    <section class="slide cover active" data-page="1">
+      <div class="slide-inner">
+        <div class="badge"><span class="pulse"></span> 飞书 Coding Agent</div>
+        <h1>CodeM 是什么<br><span class="grad">你团队里的 AI 程序员</span></h1>
+        <p class="lead">
+          CodeM 是飞书原生的 AI 编程助手——它不是补全工具，而是一个能听懂需求、
+          自主读代码、改代码、跑验证、交付成果的智能体。在飞书会话里 @ 它，
+          就像给团队派了一个随叫随到、能直接动手的工程师。
+        </p>
+        <div class="cover-metrics">
+          <div class="m"><div class="v">自然语言</div><div class="l">直接说需求</div></div>
+          <div class="m"><div class="v">自主执行</div><div class="l">读改测一条龙</div></div>
+          <div class="m"><div class="v">飞书原生</div><div class="l">无需切工具</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 为什么在飞书里使用 -->
+    <section class="slide" data-page="2">
+      <div class="slide-inner">
+        <div class="eyebrow"><span class="dot"></span> Why CodeM in Feishu</div>
+        <h1>为什么在飞书里<br>使用 <span class="grad">CodeM</span></h1>
+        <p class="lead">把编程能力搬进你已经在用的协作空间，让需求与实现之间不再有工具墙。</p>
+        <div class="cards two">
+          <div class="card">
+            <div class="icon">💬</div>
+            <h3>需求即对话</h3>
+            <p>在飞书群或单聊里用自然语言提需求，CodeM 直接接单——不用打开 IDE、不用切窗口，讨论与执行在同一上下文里发生。</p>
+          </div>
+          <div class="card">
+            <div class="icon">🔗</div>
+            <h3>上下文打通</h3>
+            <p>CodeM 能读取飞书文档、Meego 工作项、会议纪要，把散落在协作流里的需求背景串成完整的开发依据。</p>
+          </div>
+          <div class="card">
+            <div class="icon">⚡</div>
+            <h3>即提即做</h3>
+            <p>从一句话到可运行代码，中间省去建分支、查代码、写脚手架的等待——提需求的人不用懂技术栈，CodeM 自己搞定。</p>
+          </div>
+          <div class="card">
+            <div class="icon">👥</div>
+            <h3>协作可见</h3>
+            <p>改动、验证、产物都在会话里沉淀，团队成员随时能看到 CodeM 做了什么、结果如何，过程透明可追溯。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 工作流程 -->
+    <section class="slide" data-page="3">
+      <div class="slide-inner">
+        <div class="eyebrow"><span class="dot"></span> Workflow</div>
+        <h1>从需求到代码的<br><span class="grad">工作流程</span></h1>
+        <p class="lead">五步闭环：你说 → 它想 → 它做 → 它验 → 它交付。</p>
+        <div class="flow">
+          <div class="flow-step">
+            <div class="num">1</div>
+            <h3>接收需求</h3>
+            <p>在飞书会话中 @ CodeM，用自然语言描述要做什么，可附带文档、链接、截图。</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="num">2</div>
+            <h3>理解与规划</h3>
+            <p>读取相关代码、飞书文档与 Meego 工作项，拆解任务、制定执行计划。</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="num">3</div>
+            <h3>编写代码</h3>
+            <p>在沙箱工作区里创建文件、修改代码、安装依赖，像真实工程师一样动手。</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="num">4</div>
+            <h3>验证自测</h3>
+            <p>运行 build、测试、lint 等命令，读到报错就自己修，直到结果真正跑通。</p>
+          </div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step">
+            <div class="num">5</div>
+            <h3>交付成果</h3>
+            <p>把产物（文件、预览链接、图表、报告）整理成卡片回到会话，供团队查看。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 典型场景 -->
+    <section class="slide" data-page="4">
+      <div class="slide-inner">
+        <div class="eyebrow"><span class="dot"></span> Use Cases</div>
+        <h1>适合使用 CodeM 的<br><span class="grad">典型场景</span></h1>
+        <div style="margin-top:36px;">
+          <div class="feature-row">
+            <div class="tag">快速原型</div>
+            <div class="desc">用一句话生成可预览的网页、工具、Demo——适合产品验证、汇报演示、活动页面。</div>
+          </div>
+          <div class="feature-row">
+            <div class="tag">数据处理</div>
+            <div class="desc">读取多维表格 / 电子表格数据，做统计、清洗、可视化，直接产出图表与分析结论。</div>
+          </div>
+          <div class="feature-row">
+            <div class="tag">代码维护</div>
+            <div class="desc">修 bug、加测试、重构函数、补文档——把"顺手改一下"的小需求从工程师手里接走。</div>
+          </div>
+          <div class="feature-row">
+            <div class="tag">信息整理</div>
+            <div class="desc">汇总会议纪要、生成周报、把分散在文档和群聊里的信息整理成结构化报告。</div>
+          </div>
+          <div class="feature-row">
+            <div class="tag">飞书集成</div>
+            <div class="desc">操作 Meego 工作项、创建文档、发送通知、查询日程——让飞书能力变成可对话的自动化流。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 如何开始 -->
+    <section class="slide" data-page="5">
+      <div class="slide-inner">
+        <div class="eyebrow"><span class="dot"></span> Get Started</div>
+        <h1>如何<span class="grad">开始使用</span></h1>
+        <p class="lead">三步上手，下一秒就能让它替你写代码。</p>
+        <ol class="start-list">
+          <li>
+            <div>
+              <div class="t">在飞书里找到 CodeM</div>
+              <div class="s">在群聊中 @ 飞书 CodeM，或打开与它的单聊会话——它就在你日常协作的地方，无需额外安装。</div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <div class="t">用自然语言提需求</div>
+              <div class="s">直接说要做什么，例如"用 HTML 做一个 5 页的介绍 PPT"或"统计这张多维表格里的销售额"。可以附带文档链接、截图、@ 相关同事补充上下文。</div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <div class="t">查看产物并迭代</div>
+              <div class="s">CodeM 会在会话里返回可预览的成果，你可以继续追问、要求修改、让它验证——直到结果满意为止。</div>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="pager">
+    <span><span class="num" id="cur">1</span> / 5</span>
+    <span class="bar"><i id="bar" style="width:20%"></i></span>
+  </div>
+
+  <div class="hint"><kbd>←</kbd> <kbd>→</kbd> 翻页</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let current = 0;
+
+  const curEl = document.getElementById('cur');
+  const barEl = document.getElementById('bar');
+
+  function show(idx) {
+    if (idx < 0 || idx >= total || idx === current) return;
+    slides[current].classList.remove('active');
+    slides[current].classList.add(idx > current ? 'prev' : '');
+    // 清掉所有 prev 标记，仅给方向上的前一页保留
+    slides.forEach(s => s.classList.remove('prev'));
+    if (idx > current) slides[current].classList.add('prev');
+
+    current = idx;
+    slides[current].classList.add('active');
+    curEl.textContent = current + 1;
+    barEl.style.width = ((current + 1) / total * 100) + '%';
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+      e.preventDefault();
+      show(current + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      show(current - 1);
+    } else if (e.key === 'Home') {
+      show(0);
+    } else if (e.key === 'End') {
+      show(total - 1);
+    }
+  });
+
+  // 点击右侧/左侧翻页
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.pager, .card, .flow-step, .feature-row, .start-list li, a, kbd')) return;
+    const x = e.clientX / window.innerWidth;
+    if (x > 0.5) show(current + 1);
+    else show(current - 1);
+  });
+</script>
+</body>
+</html>
